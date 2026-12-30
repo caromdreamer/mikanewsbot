@@ -11,8 +11,6 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api"
 	"github.com/joho/godotenv"
-	"github.com/mitchellh/mapstructure"
-	"github.com/spf13/viper"
 )
 
 const oldNewsFile = "data/old_dandok_list.json"
@@ -52,14 +50,12 @@ func filterNewNews(oldNews, fetchedNews []NewsItem) []NewsItem {
 }
 
 func main() {
-	//logFile, err := os.OpenFile("dandok.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
-	//if err != nil {
-	//	log.Fatalf("로그 파일 열기 실패: %v", err)
-	//}
-	//log.SetOutput(logFile)
-	//defer logFile.Close()
-	if err := godotenv.Load(); err != nil {
-		log.Println("경고: .env 파일을 로드하지 못했습니다. 환경변수는 시스템 설정을 따릅니다.")
+	if err := godotenv.Load("secrets/bot.env"); err != nil && !os.IsNotExist(err) {
+		log.Fatal("secrets/bot.env 파일을 확인하세요")
+	}
+	chatIDs, err := parseChatIDs(os.Getenv("TELEGRAM_CHAT_IDS"))
+	if err != nil {
+		log.Fatal(err)
 	}
 	clientID := os.Getenv("NAVER_CLIENT_ID")
 	if clientID == "" {
@@ -73,29 +69,14 @@ func main() {
 	if botToken == "" {
 		log.Fatal("BOT_TOKEN 환경변수가 설정되어 있지 않습니다.")
 	}
-	v := viper.New()
-	v.SetConfigType("yaml")
-	configFile, err := os.Open("config.yaml")
+	config, err := LoadConfig("config.yaml")
 	if err != nil {
-		log.Fatalf("설정 파일 열기 실패: %v", err)
+		log.Fatal("config.yaml 형식과 검색어, 조회 주기를 확인하세요")
 	}
-	err = v.ReadConfig(configFile)
-	if err != nil {
-		log.Fatalf("설정 파일 읽기 실패: %v", err)
-	}
-	var config Config
-	err = v.Unmarshal(&config, func(config *mapstructure.DecoderConfig) {
-		config.ErrorUnused = true
-		config.ErrorUnset = true
-	})
-	if err != nil {
-		log.Fatalf("설정 파일 파싱 실패: %v", err)
-	}
-
 	// 텔레그램 Notifier 초기화
-	notifier, err := NewNotifier(botToken, config.Telegram.ChatIDs, 1)
+	notifier, err := NewNotifier(botToken, chatIDs, config.Telegram.DelaySeconds)
 	if err != nil {
-		log.Fatalf("텔레그램 봇 초기화 오류: %v", err)
+		log.Fatal("텔레그램 봇 초기화 실패")
 	}
 	log.Printf("Authorized on account %s", notifier.Bot.Self.UserName)
 
@@ -103,7 +84,7 @@ func main() {
 	for _, chatIDStr := range notifier.ChatIDList {
 		chatID, err := strconv.ParseInt(chatIDStr, 10, 64)
 		if err != nil {
-			log.Printf("chatID 변환 오류: %v", err)
+			log.Print("수신방 ID 형식 오류")
 			continue
 		}
 		startMsg := tgbotapi.NewMessage(chatID, "미니미 검색어 목록입니다:")
@@ -142,7 +123,7 @@ func main() {
 		combinedNews := append(oldNews, newNews...)
 		saveNews(combinedNews)
 		log.Printf("마지막 갱신: %d", time.Now().Unix())
-		// 2분 대기
+
 		time.Sleep(time.Duration(config.News.PullIntervalSeconds) * time.Second)
 	}
 }

@@ -1,14 +1,14 @@
-# docker-compose
-version: "3.4"
 services:
   newsbot:
     image: newsbot:latest
-    stdin_open: true # docker run -i
-    tty: true # docker run -t
+    build: .
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     volumes:
-      - "./data:/app/bin/data"
-    environment:
-      DOCKER_MODE: "true"
-    build:
-      context: ./
-      dockerfile: Dockerfile
+      - ./data:/app/bin/data
+      - ./config.yaml:/app/bin/config.yaml:ro
+      - ${MIKANEWS_SECRETS_DIR:-./secrets}:/app/bin/secrets:ro

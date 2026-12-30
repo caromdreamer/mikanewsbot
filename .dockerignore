@@ -1,0 +1,9 @@
+**
+!go.mod
+!go.sum
+!*.go
+!config.yaml
+!sheet/
+sheet/**
+!sheet/*.go
+**/*_test.go

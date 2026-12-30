@@ -32,14 +32,14 @@ func (n *Notifier) SendMessage(message string) {
 	for _, chatIDStr := range n.ChatIDList {
 		chatID, err := strconv.ParseInt(chatIDStr, 10, 64)
 		if err != nil {
-			log.Printf("chatID 변환 오류: %v", err)
+			log.Print("수신방 ID 형식 오류")
 			continue
 		}
 		msg := tgbotapi.NewMessage(chatID, message)
 		msg.ParseMode = "HTML"
 		_, err = n.Bot.Send(msg)
 		if err != nil {
-			log.Printf("텔레그램 전송 오류: %v", err)
+			log.Print("텔레그램 전송 실패")
 		}
 	}
 }
