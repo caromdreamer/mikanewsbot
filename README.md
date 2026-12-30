@@ -1,47 +1,26 @@
-# 뉴스 봇 사용법
+# 미카뉴스봇
 
-네이버 뉴스 API로 최신 뉴스를 받아 Telegram 채널에 전송하는 봇임.
+네이버 뉴스 검색 결과를 텔레그램으로 보냅니다. 이 `develop` 브랜치는 구글 시트에도 기록합니다.
 
-## 환경 설정
+## 설정과 실행
 
-### .env 파일  
-민감 정보 저장. 예시:
-```dotenv
-BOT_TOKEN=your_telegram_bot_token
-NAVER_CLIENT_ID=your_naver_client_id
-NAVER_CLIENT_SECRET=your_naver_client_secret
-```
-※ `.env` 파일은 버전 관리에서 제외할 것.
+1. `config.yaml`에서 검색어와 조회 주기를 확인합니다. 현재 12개 키워드가 `|`로 연결된 **한 개의 검색식**입니다. `query_list`의 각 줄마다 검색 API를 한 번 호출하고, 처리가 끝나면 `pull_interval_seconds`만큼 기다립니다. 기본 대기 시간은 60초입니다.
+2. `secrets` 폴더를 만들고 `bot.env.example`을 `secrets/bot.env`로 복사합니다. 텔레그램 토큰 `BOT_TOKEN`, 네이버 검색 API의 `NAVER_CLIENT_ID`와 `NAVER_CLIENT_SECRET`, 수신방 `TELEGRAM_CHAT_IDS`를 입력합니다. 여러 방은 `-1001234567890,123456`처럼 쉼표로 구분합니다. 같은 이름의 환경변수가 우선합니다.
+3. `NEWS_SPREADSHEET_ID`를 채우고 구글 서비스 계정 키를 `secrets/credentials.json`에 둡니다. 서비스 계정에 문서 편집 권한이 필요합니다. `News` 탭에 기록하며 수식은 `매체 리스트`와 `키워드 목록` 탭을 참조합니다.
 
-### config.yaml 파일  
-민감하지 않은 운영 설정 저장. 예시:
-```yaml
-telegram:
-  chat_ids:
-    - "186**" # telegram chat id 
-  delay_seconds: 1
-
-news:
-  query_list: # 검색어 리스트
-    - "컴투스 | 엑스플라 | XPLA | 컴투스홀딩스 | 소울스트라이크 | 컴투스플랫폼"
-  time_window_hours: 24 # 최근 몇 시간 동안의 뉴스를 가져올지
-  pull_interval_seconds: 120 # 뉴스를 주기적으로 가져오는 간격
+```sh
+docker compose config --quiet
+docker compose up -d --build newsbot
+docker compose logs --tail 30 newsbot
 ```
 
-## 실행 방법
+- 시작 즉시 설정된 모든 방에 검색어가 전송됩니다. 개발할 때는 테스트용 방과 별도 데이터 폴더를 사용하세요. 같은 운영 봇을 두 개 실행하면 중복 발송될 수 있습니다.
+- 설정을 바꾼 뒤 `docker compose up -d --force-recreate newsbot`으로 다시 읽습니다. 별도 비공개 폴더를 쓰려면 `MIKANEWS_SECRETS_DIR`에 절대 경로를 지정합니다. 폴더와 `config.yaml`은 읽기 전용으로 연결됩니다.
+- `data/old_dandok_list.json`은 중복 발송 방지 기록입니다. 이전할 때 유지하세요. 인증 파일, 수신방 ID, 전송 기록은 커밋하지 마세요.
+- 기존 설치에서는 업데이트 전에 `.env`의 인증값과 예전 `telegram.chat_ids`를 `secrets/bot.env`에 옮기고 공개 YAML에서 `chat_ids`를 제거하세요. 기존 `sheet/credentials.json`도 먼저 백업하세요. 업데이트로 기존 경로의 추적 파일이 삭제됩니다. 이전 방식으로 빌드한 이미지에는 비밀값이 포함될 수 있습니다.
 
-1. 의존성 설치
-   ```bash
-   go mod tidy
-   ```
+## 설정 화면을 추가할 때
 
-2. 환경 설정 파일 작성  
-   프로젝트 루트에 `.env`와 `config.yaml` 파일을 위 예시대로 생성.
+`LoadConfig`는 공개 YAML만 읽고 검증합니다. 화면에는 `news.query_list`와 `news.pull_interval_seconds`만 노출하고 빈 검색어와 0 이하 주기를 거부하세요. `telegram.chat_ids` 같은 미등록 필드는 거부됩니다. 현재 설정은 시작 시 한 번만 읽습니다. 재시작 없이 적용하려면 조회 주기 경계에서 새 파일을 검증하고 실패하면 직전 설정을 유지하도록 구현하세요. 파일을 원자적으로 교체할 때는 설정 디렉터리를 통째로 마운트하세요.
 
-3. 빌드 및 실행
-   ```bash
-   go build -o newsbot
-   ./newsbot
-   ```
-
-프로젝트 실행되면 주기적으로 네이버 뉴스 API 호출, 새 뉴스 발견 시 Telegram으로 전송함.
+`go test ./...`로 공개 설정과 수신방 파서를 검사합니다. 시트 쓰기 테스트는 `TEST_NEWS_SPREADSHEET_ID`를 명시하면 실제 행을 추가합니다. 테스트 전용 시트를 사용하세요.

@@ -1,21 +1,15 @@
-# ubuntu
-#FROM ubuntu:latest
-FROM golang:1.23-bullseye
-RUN apt-get update
-RUN apt-get upgrade -y
-RUN apt-get install -y build-essential git pkg-config libunistring-dev libaom-dev libdav1d-dev bzip2 nasm wget yasm ca-certificates tzdata
-
-RUN ln -fs /usr/share/zoneinfo/Asia/Seoul /etc/localtime && \
-    dpkg-reconfigure --frontend noninteractive tzdata
-ENV PATH="/usr/local/go/bin:${PATH}"
-COPY ./ /app
-WORKDIR /app
-RUN ls .
+FROM golang:1.23-bookworm AS build
+WORKDIR /src
+COPY go.mod go.sum ./
 RUN go mod download
-RUN go build -o /app/bin/mikanewsbot
-RUN cp config.yaml /app/bin/config.yaml
-RUN touch .env
-RUN cp .env /app/bin/.env
+COPY *.go ./
+COPY sheet/*.go ./sheet/
+RUN CGO_ENABLED=0 go build -o /out/mikanewsbot .
 
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tzdata && rm -rf /var/lib/apt/lists/*
+ENV TZ=Asia/Seoul
 WORKDIR /app/bin
+COPY --from=build /out/mikanewsbot ./
+COPY config.yaml ./
 ENTRYPOINT ["/app/bin/mikanewsbot"]

@@ -5,16 +5,32 @@ import (
 	"fmt"
 	"time"
 
-	_ "embed"
+	"os"
 
 	"golang.org/x/oauth2/google"
+	"golang.org/x/oauth2/jwt"
 	"google.golang.org/api/option"
 	"google.golang.org/api/sheets/v4"
 	spreadsheet "gopkg.in/Iwark/spreadsheet.v2"
 )
 
-//go:embed credentials.json
-var credentials []byte
+func credentialsConfig() (*jwt.Config, error) {
+	b, err := os.ReadFile("secrets/credentials.json")
+	if err != nil {
+		return nil, err
+	}
+	return google.JWTConfigFromJSON(b, sheets.SpreadsheetsScope)
+}
+func ValidateCredentials() error {
+	cfg, err := credentialsConfig()
+	if err != nil {
+		return err
+	}
+	if cfg.Email == "" || len(cfg.PrivateKey) == 0 {
+		return fmt.Errorf("incomplete service account")
+	}
+	return nil
+}
 
 // 시트에 특정 행을 업데이트하는 함수
 // colValues: (컬럼 인덱스 → 문자열 값) 맵
@@ -83,7 +99,7 @@ func InsertNewsAtomic(spreadsheetID string, item NewsItem) error {
 	defer cancel()
 
 	// 1) 서비스‑계정 자격으로 Sheets 서비스 생성
-	conf, err := google.JWTConfigFromJSON(credentials, sheets.SpreadsheetsScope)
+	conf, err := credentialsConfig()
 	if err != nil {
 		return fmt.Errorf("parse credentials: %w", err)
 	}

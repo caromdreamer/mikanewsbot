@@ -1,2 +1,7 @@
 .env
 mikanewsbot
+.env.*
+secrets/
+credentials.json
+data/*.json
+*.exe
