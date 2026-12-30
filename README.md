@@ -4,7 +4,7 @@
 
 ## 설정과 실행
 
-1. `config.yaml`에서 검색어와 조회 주기를 확인합니다. 현재 12개 키워드가 `|`로 연결된 **한 개의 검색식**입니다. `query_list`의 각 줄마다 검색 API를 한 번 호출하고, 처리가 끝나면 `pull_interval_seconds`만큼 기다립니다. 기본 대기 시간은 60초입니다.
+1. `config.yaml`에서 검색어와 조회 주기를 확인합니다. 현재 15개 키워드가 `|`로 연결된 **한 개의 검색식**입니다. `query_list`의 각 줄마다 검색 API를 한 번 호출하고, 처리가 끝나면 `pull_interval_seconds`만큼 기다립니다. 기본 대기 시간은 30초입니다. 봇을 시작하거나 재시작할 때 검색어 목록을 텔레그램으로 전송하지 않습니다.
 2. `secrets` 폴더를 만들고 `bot.env.example`을 `secrets/bot.env`로 복사합니다. 텔레그램 토큰 `BOT_TOKEN`, 네이버 검색 API의 `NAVER_CLIENT_ID`와 `NAVER_CLIENT_SECRET`, 수신방 `TELEGRAM_CHAT_IDS`를 입력합니다. 여러 방은 `-1001234567890,123456`처럼 쉼표로 구분합니다. 같은 이름의 환경변수가 우선합니다.
 3. `NEWS_SPREADSHEET_ID`를 채우고 구글 서비스 계정 키를 `secrets/credentials.json`에 둡니다. 서비스 계정에 문서 편집 권한이 필요합니다. `News` 탭에 기록하며 수식은 `매체 리스트`와 `키워드 목록` 탭을 참조합니다.
 

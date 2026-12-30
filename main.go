@@ -7,10 +7,8 @@ import (
 	"io/ioutil"
 	"log"
 	"os"
-	"strconv"
 	"time"
 
-	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api"
 	"github.com/joho/godotenv"
 
 	"github.com/hsnks100/mikanewsbot/sheet"
@@ -100,23 +98,6 @@ func main() {
 		log.Fatal("텔레그램 봇 초기화 실패")
 	}
 	log.Printf("Authorized on account %s", notifier.Bot.Self.UserName)
-
-	// 시작 시 검색어 목록 전송
-	for _, chatIDStr := range notifier.ChatIDList {
-		chatID, err := strconv.ParseInt(chatIDStr, 10, 64)
-		if err != nil {
-			log.Print("수신방 ID 형식 오류")
-			continue
-		}
-		startMsg := tgbotapi.NewMessage(chatID, "미니미 검색어 목록입니다:")
-		startMsg.ParseMode = "HTML"
-		notifier.Bot.Send(startMsg)
-		for _, query := range config.News.QueryList {
-			qMsg := tgbotapi.NewMessage(chatID, query)
-			qMsg.ParseMode = "HTML"
-			notifier.Bot.Send(qMsg)
-		}
-	}
 
 	for {
 		// 기존 뉴스 불러오기 및 최근 뉴스만 필터링
