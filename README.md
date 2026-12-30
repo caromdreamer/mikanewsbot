@@ -24,3 +24,12 @@ docker compose logs --tail 30 newsbot
 `LoadConfig`는 공개 YAML만 읽고 검증합니다. 화면에는 `news.query_list`와 `news.pull_interval_seconds`만 노출하고 빈 검색어와 0 이하 주기를 거부하세요. `telegram.chat_ids` 같은 미등록 필드는 거부됩니다. 현재 설정은 시작 시 한 번만 읽습니다. 재시작 없이 적용하려면 조회 주기 경계에서 새 파일을 검증하고 실패하면 직전 설정을 유지하도록 구현하세요. 파일을 원자적으로 교체할 때는 설정 디렉터리를 통째로 마운트하세요.
 
 `go test ./...`로 공개 설정과 수신방 파서를 검사합니다. 시트 쓰기 테스트는 `TEST_NEWS_SPREADSHEET_ID`를 명시하면 실제 행을 추가합니다. 테스트 전용 시트를 사용하세요.
+
+## 배포 전 검사
+
+Docker 빌드 중 공개 YAML 검증이 실패하면 새 이미지 생성을 중단합니다. 실행에 필요한 파일과 변수까지 검사하려면 아래 명령을 사용하세요. 메시지 전송이나 시트 쓰기는 발생하지 않습니다. 토큰 유효성과 외부 권한은 별도 확인이 필요합니다.
+
+~~~sh
+docker compose build newsbot
+docker compose run --rm --no-deps newsbot --check-config
+~~~

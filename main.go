@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"io/ioutil"
 	"log"
@@ -52,6 +53,17 @@ func filterNewNews(oldNews, fetchedNews []NewsItem) []NewsItem {
 }
 
 func main() {
+	checkPublic := flag.Bool("check-public", false, "validate config.yaml without credentials or network calls")
+	check := flag.Bool("check-config", false, "validate settings and secret files without sending messages")
+	flag.Parse()
+	config, err := LoadConfig("config.yaml")
+	if err != nil {
+		log.Fatal("config.yaml 형식과 검색어, 조회 주기를 확인하세요")
+	}
+	if *checkPublic {
+		log.Print("공개 설정 확인 완료")
+		return
+	}
 	if err := godotenv.Load("secrets/bot.env"); err != nil && !os.IsNotExist(err) {
 		log.Fatal("secrets/bot.env 파일을 확인하세요")
 	}
@@ -78,9 +90,9 @@ func main() {
 	if err := sheet.ValidateCredentials(); err != nil {
 		log.Fatal("secrets/credentials.json 서비스 계정 키를 확인하세요")
 	}
-	config, err := LoadConfig("config.yaml")
-	if err != nil {
-		log.Fatal("config.yaml 형식과 검색어, 조회 주기를 확인하세요")
+	if *check {
+		log.Print("실행 설정 확인 완료 (외부 연결 생략)")
+		return
 	}
 	// 텔레그램 Notifier 초기화
 	notifier, err := NewNotifier(botToken, chatIDs, config.Telegram.DelaySeconds)
