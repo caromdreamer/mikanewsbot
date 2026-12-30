@@ -50,6 +50,9 @@ func fetchNaverNewsJSON(clientID, clientSecret, query string) (*NewsResponse, er
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("news HTTP %d", resp.StatusCode)
+	}
 	body, err := ioutil.ReadAll(resp.Body)
 	if err != nil {
 		return nil, err
@@ -58,6 +61,9 @@ func fetchNaverNewsJSON(clientID, clientSecret, query string) (*NewsResponse, er
 	var result NewsResponse
 	if err := json.Unmarshal(body, &result); err != nil {
 		return nil, err
+	}
+	if result.Items == nil {
+		return nil, fmt.Errorf("missing news items")
 	}
 	return &result, nil
 }
@@ -79,10 +85,12 @@ func cleanDesc(s string) string {
 // GetNewsList 각 쿼리에 대해 네이버 뉴스 API를 호출하고 뉴스 항목을 정리하여 반환합니다.
 func GetNewsList(clientID, clientSecret string, queryList []string, timeWindowHours int) ([]NewsItem, error) {
 	var newsList []NewsItem
+	var searchErr error
 	for _, query := range queryList {
 		response, err := fetchNaverNewsJSON(clientID, clientSecret, query)
 		if err != nil {
-			log.Printf("뉴스 API 호출 오류: %v", err)
+			searchErr = err
+			log.Print("뉴스 API 호출 오류")
 			continue
 		}
 		items := response.Items
@@ -128,7 +136,7 @@ func GetNewsList(clientID, clientSecret string, queryList []string, timeWindowHo
 		}
 		return t1.Before(t2)
 	})
-	return newsList, nil
+	return newsList, searchErr
 }
 
 // FilterRecentNews 최근 48시간 이내의 뉴스 항목만 필터링합니다.

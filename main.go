@@ -99,17 +99,15 @@ func main() {
 	}
 	log.Printf("Authorized on account %s", notifier.Bot.Self.UserName)
 
+	var pulse sheet.Pulse
 	for {
 		// 기존 뉴스 불러오기 및 최근 뉴스만 필터링
 		oldNews := FilterRecentNews(loadOldNews())
 
 		// 뉴스 데이터 가져오기
 		fetchedNews, err := GetNewsList(clientID, clientSecret, config.News.QueryList, config.News.TimeWindowHours)
-		if err != nil {
-			errMsg := fmt.Sprintf("뉴스 검색 중 예외 발생: %v", err)
-			log.Println(errMsg)
-			notifier.SendMessage(errMsg)
-		}
+		searchFailed := err != nil
+		sendFailures, archiveFailures := 0, 0
 
 		// 새로운 뉴스 항목 선별
 		newNews := filterNewNews(oldNews, fetchedNews)
@@ -119,13 +117,14 @@ func main() {
 		for _, news := range newNews {
 			text := fmt.Sprintf("%s\n%s\n\n%s\n\n<a href=\"%s\">기사 링크</a>",
 				news.PubDate, news.Title, news.Description, news.Link)
-			notifier.SendMessage(text)
+			sendFailures += notifier.SendMessage(text)
 			if err := sheet.InsertNewsAtomic(newsSpreadSheetID, sheet.NewsItem{
 				Date:    news.PubDate,
 				Subject: news.Title,
 				Keyword: "keyword",
 				URL:     news.Link,
 			}); err != nil {
+				archiveFailures++
 				log.Print("구글 시트 기록 실패")
 			}
 		}
@@ -134,6 +133,8 @@ func main() {
 		saveNews(combinedNews)
 		log.Printf("마지막 갱신: %d", time.Now().Unix())
 
+		pulse.Next(time.Now(), searchFailed, sendFailures, archiveFailures)
+		go pulse.Publish(newsSpreadSheetID)
 		time.Sleep(time.Duration(config.News.PullIntervalSeconds) * time.Second)
 	}
 }

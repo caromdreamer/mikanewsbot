@@ -28,10 +28,12 @@ func NewNotifier(botToken string, chatIDList []string, delaySecond int) (*Notifi
 }
 
 // SendMessage 텔레그램으로 메시지를 전송합니다.
-func (n *Notifier) SendMessage(message string) {
+func (n *Notifier) SendMessage(message string) int {
+	failures := 0
 	for _, chatIDStr := range n.ChatIDList {
 		chatID, err := strconv.ParseInt(chatIDStr, 10, 64)
 		if err != nil {
+			failures++
 			log.Print("수신방 ID 형식 오류")
 			continue
 		}
@@ -39,7 +41,9 @@ func (n *Notifier) SendMessage(message string) {
 		msg.ParseMode = "HTML"
 		_, err = n.Bot.Send(msg)
 		if err != nil {
+			failures++
 			log.Print("텔레그램 전송 실패")
 		}
 	}
+	return failures
 }
